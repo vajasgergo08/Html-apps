@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Akvárium Diákkezelő</title>
+<style>
+  :root{
+    --bg1:#031927; --bg2:#064e59; --accent:#6fe7d6; --card:#062f45; --glass: rgba(255,255,255,0.06);
+    --glass-2: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial}
+  body{margin:0; min-height:100vh; background:linear-gradient(180deg,var(--bg1),var(--bg2)); color:#e6fbff;}
+  header{padding:28px 20px; text-align:center}
+  h1{margin:0;font-size:28px;letter-spacing:0.6px}
+  p.lead{margin:6px 0 0;opacity:0.9}
+  main{display:grid;grid-template-columns:1fr 420px;gap:18px;padding:20px;align-items:start}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+
+  /* aquarium background */
+  .tank{position:fixed;inset:0;z-index:-1;overflow:hidden}
+  .bubbles{position:absolute;inset:0;pointer-events:none}
+  .bubble{position:absolute;border-radius:50%;background:rgba(255,255,255,0.04);animation:rise linear infinite}
+  @keyframes rise{from{transform:translateY(120vh) scale(.6);opacity:0}50%{opacity:1}to{transform:translateY(-40vh) scale(1.2);opacity:0}}
+  .fish{position:absolute;opacity:0.9;transform-origin:center;animation:swim linear infinite}
+  @keyframes swim{0%{transform:translateX(-20vw)}50%{transform:translateX(120vw)}100%{transform:translateX(-20vw)}}
+
+  /* controls */
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:16px;box-shadow:0 8px 24px rgba(2,10,20,0.6);border:1px solid rgba(255,255,255,0.03)}
+  textarea{width:100%;min-height:180px;padding:10px;border-radius:10px;border:1px solid var(--glass);background:transparent;color:inherit;resize:vertical}
+  .row{display:flex;gap:8px;margin-top:10px}
+  .row > *{flex:1}
+  button{background:linear-gradient(90deg,var(--accent),#9ee7ff);border:none;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:600;color:#00343a}
+  .muted{background:transparent;border:1px solid var(--glass);color:#dff7f2;font-weight:600}
+  label{display:block;margin-bottom:6px;font-size:13px;color:#dff7f2;opacity:0.95}
+
+  /* results */
+  .list{margin-top:12px;display:grid;gap:8px}
+  .student{background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.00));padding:10px;border-radius:10px;border:1px solid var(--glass-2);display:flex;justify-content:space-between;align-items:center}
+  .student .name{font-weight:700}
+  .picker{font-size:20px;padding:18px;border-radius:12px;text-align:center;background:linear-gradient(90deg,#74f6d6, #6ba9ff);color:#00343a;font-weight:800}
+  .groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+  .group{background:rgba(255,255,255,0.02);padding:10px;border-radius:10px;border:1px dashed rgba(255,255,255,0.03)}
+  .group h4{margin:0 0 6px;font-size:14px}
+  .tag{display:inline-block;padding:6px 8px;border-radius:10px;background:rgba(255,255,255,0.02);margin:4px 4px 0}
+
+  footer{padding:18px;text-align:center;font-size:13px;color:#bdeee6;opacity:0.9}
+</style>
+</head>
+<body>
+<div class="tank" aria-hidden="true">
+  <div class="bubbles" id="bubbles"></div>
+  <!-- fish SVGs -->
+  <svg class="fish" id="fish1" style="top:40%;left:-10%;width:160px;animation-duration:18s;" viewBox="0 0 200 100">
+    <g>
+      <ellipse cx="80" cy="50" rx="50" ry="30" fill="#ffb3c6" />
+      <polygon points="130,50 170,30 170,70" fill="#ff9db2" />
+      <circle cx="60" cy="45" r="6" fill="#001" />
+    </g>
+  </svg>
+  <svg class="fish" id="fish2" style="top:72%;left:120%;width:120px;animation-duration:22s;transform:scaleX(-1);" viewBox="0 0 200 100">
+    <g>
+      <ellipse cx="80" cy="50" rx="45" ry="28" fill="#7ee7ff" />
+      <polygon points="30,50 -10,30 -10,70" fill="#5fd6ff" />
+      <circle cx="90" cy="45" r="6" fill="#001" />
+    </g>
+  </svg>
+</div>
+<header>
+  <h1>Akvárium Diákkezelő</h1>
+  <p class="lead">Töltsd be a diákok neveit (soronkén, vagy vesszővel), majd használd a gombokat: sorrendbe rakás, csoportosítás vagy kisorsolás.</p>
+</header>
+<main>
+  <section class="card">
+    <label for="students">Diákok (egy sor = egy név — vagy vesszővel elválasztva)</label>
+    <textarea id="students" placeholder="Pl.: Kiss János\nNagy Anna, Tóth Péter\n...">Kiss János
+Nagy Anna
+Tóth Péter
+Kovács Eszter
+Szabó Gergő
+Molnár Rita
+Fekete Bence</textarea>
+
+    <div class="row" style="margin-top:12px">
+      <button id="sortAlpha">ABC szerint</button>
+      <button id="shuffle">Véletlen sorrend</button>
+      <button id="reverse" class="muted">Fordított</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:10px;align-items:center">
+      <div style="flex:1">
+        <label for="groupsize">Csoportméret (vagy hagyd üresen és add meg a csoportszámot)</label>
+        <input id="groupsize" type="number" min="1" placeholder="Pl.: 3" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--glass);background:transparent;color:inherit">
+      </div>
+      <div style="width:140px">
+        <label for="groupcount">Csoportok száma</label>
+        <input id="groupcount" type="number" min="1" placeholder="Pl.: 3" style="width:100%;padding:8px;border-radius:8px;border:1px solid var(--glass);background:transparent;color:inherit">
+      </div>
+    </div>
+
+    <div class="row">
+      <button id="makeGroups">Random csoportok</button>
+      <button id="pickOne" class="muted">Kisorsol egy diákot</button>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <button id="exportCSV" class="muted">Másolás vágólapra</button>
+      <button id="clear" class="muted">Töröl</button>
+    </div>
+
+    <div id="resultArea" class="list" aria-live="polite"></div>
+  </section>
+
+  <aside class="card">
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+      <div style="flex:1">
+        <label>Következő művelet</label>
+        <div id="next" class="picker">-</div>
+      </div>
+    </div>
+
+    <div style="margin-top:8px">
+      <label>Eredmény (lista / csoportok)</label>
+      <div id="out" style="margin-top:8px"></div>
+    </div>
+
+    <div style="margin-top:12px">
+      <label>Gyors tippek</label>
+      <ul style="margin:8px 0 0;padding-left:18px;color:#dff7f2">
+        <li>Az inputból a név soronként vagy vesszővel is lehet.</li>
+        <li>Ha csoportméretet adsz meg, a rendszer annyi csoportot készít, amennyire szükség van.</li>
+        <li>Ha csoportszámot adsz meg, egyenlőbb elosztást próbálunk készíteni.</li>
+      </ul>
+    </div>
+  </aside>
+</main>
+
+<footer>Design: akvárium hangulat • Egyfájlos HTML • Készítve</footer>
+
+<script>
+// small util
+const $ = sel => document.querySelector(sel);
+const $$ = sel => Array.from(document.querySelectorAll(sel));
+function parseNames(text){
+  if(!text) return [];
+  // split by newlines and commas
+  const parts = text.split(/\n|,/).map(s=>s.trim()).filter(Boolean);
+  // dedupe preserving order
+  const seen=new Set();
+  return parts.filter(p=>{if(seen.has(p))return false;seen.add(p);return true;});
+}
+function renderList(arr){
+  const out = document.getElementById('out');
+  out.innerHTML = '';
+  const container = document.createElement('div');
+  container.className='list';
+  arr.forEach((name,i)=>{
+    const el = document.createElement('div'); el.className='student';
+    el.innerHTML = `<div class="name">${escapeHtml(name)}</div><div class="idx">#${i+1}</div>`;
+    container.appendChild(el);
+  });
+  out.appendChild(container);
+}
+function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+// buttons
+$('#sortAlpha').addEventListener('click',()=>{
+  const arr=parseNames($('#students').value).slice();
+  arr.sort((a,b)=>a.localeCompare(b,'hu'));
+  renderList(arr);
+  $('#next').textContent='ABC szerint rendezve';
+});
+$('#shuffle').addEventListener('click',()=>{
+  const arr=parseNames($('#students').value).slice();
+  for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
+  renderList(arr);
+  $('#next').textContent='Véletlen sorrend';
+});
+$('#reverse').addEventListener('click',()=>{
+  const arr=parseNames($('#students').value).slice().reverse();
+  renderList(arr);
+  $('#next').textContent='Fordított sorrend';
+});
+
+$('#pickOne').addEventListener('click',()=>{
+  const arr=parseNames($('#students').value);
+  if(arr.length===0){alert('Nincsenek nevek.');return}
+  const pick = arr[Math.floor(Math.random()*arr.length)];
+  $('#out').innerHTML = `<div class="picker">${escapeHtml(pick)}</div>`;
+  $('#next').textContent = 'Kisorsolt diák';
+});
+
+$('#makeGroups').addEventListener('click',()=>{
+  const arr=parseNames($('#students').value).slice();
+  if(arr.length===0){alert('Nincsenek nevek.');return}
+  // shuffle first
+  for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}
+  const size = parseInt($('#groupsize').value) || null;
+  const count = parseInt($('#groupcount').value) || null;
+  let groups = [];
+  if(size && size>0){
+    // make groups of given size
+    for(let i=0;i<Math.ceil(arr.length/size);i++) groups.push(arr.slice(i*size,(i+1)*size));
+  } else if(count && count>0){
+    // split into count groups as evenly as possible
+    groups = Array.from({length:count},()=>[]);
+    arr.forEach((name,i)=>groups[i%count].push(name));
+  } else {
+    // default: 3 groups
+    const g = Math.max(1,Math.round(arr.length/3));
+    groups = Array.from({length:g},()=>[]);
+    arr.forEach((name,i)=>groups[i%g].push(name));
+  }
+  // render
+  const out = document.getElementById('out'); out.innerHTML = '';
+  const wrap = document.createElement('div'); wrap.className='groups';
+  groups.forEach((g,i)=>{
+    const box = document.createElement('div'); box.className='group';
+    box.innerHTML = `<h4>Csoport ${i+1} (${g.length})</h4>${g.map(n=>`<div class="tag">${escapeHtml(n)}</div>`).join('')}`;
+    wrap.appendChild(box);
+  });
+  out.appendChild(wrap);
+  $('#next').textContent = `Készült ${groups.length} csoport`;
+});
+
+$('#exportCSV').addEventListener('click',()=>{
+  const arr=parseNames($('#students').value);
+  if(arr.length===0){alert('Nincsenek nevek.');return}
+  const txt = arr.join('\n');
+  navigator.clipboard.writeText(txt).then(()=>{alert('Másolva a vágólapra!')}).catch(()=>{alert('Nem sikerült a vágólapra másolás.')});
+});
+
+$('#clear').addEventListener('click',()=>{if(confirm('Törölni szeretnéd az összes bevitelt?')){$('#students').value='';$('#out').innerHTML='';$('#next').textContent='-';}});
+
+// create decorative bubbles
+(function makeBubbles(){
+  const container = document.getElementById('bubbles');
+  for(let i=0;i<18;i++){
+    const b = document.createElement('div'); b.className='bubble';
+    const size = Math.random()*36+8; b.style.width=size+'px'; b.style.height=size+'px';
+    b.style.left = (Math.random()*100)+'%'; b.style.animationDuration = (10+Math.random()*20)+'s';
+    b.style.opacity = Math.random()*0.6+0.2; b.style.bottom='-10vh';
+    container.appendChild(b);
+  }
+})();
+
+// small accessibility helper: keyboard Enter on textarea to add and sort
+$('#students').addEventListener('keydown',e=>{if(e.key==='Escape'){e.target.value='';$('#out').innerHTML='';$('#next').textContent='-'}});
+
+</script>
+</body>
+</html>
